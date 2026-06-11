@@ -7,7 +7,7 @@ let stats='';
 if(D.opType==='cabg'){
 stats=`<div class="glass-card p-6"><p class="text-xs font-bold uppercase tracking-wider mb-1" style="color:#728BA9">SpO2</p><p class="text-4xl font-extrabold" style="color:#728BA9">${tm?.spo2??'--'}<span class="text-lg">%</span></p><p class="text-xs font-medium mt-1" style="color:#A3ACA0">Normal >= 95%</p></div>
 <div class="glass-card p-6"><p class="text-xs font-bold uppercase tracking-wider mb-1" style="color:#A3ACA0">Detak Jantung</p><p class="text-4xl font-extrabold" style="color:#5A6C7A">${tm?.heart_rate??'--'}<span class="text-lg" style="color:#A3ACA0"> bpm</span></p><p class="text-xs font-medium mt-1" style="color:#A3ACA0">Normal 60-100 bpm</p></div>
-<div class="glass-card p-6"><p class="text-xs font-bold uppercase tracking-wider mb-1" style="color:#A3ACA0">Nyeri Dada</p><p class="text-4xl font-extrabold" style="color:#5A6C7A">${tm?.pain_level??'--'}<span class="text-lg" style="color:#A3ACA0">/10</span></p><p class="text-xs font-medium mt-1" style="color:#A3ACA0">Ringan &lt; 3</p></div>`;
+<div class="glass-card p-6"><p class="text-xs font-bold uppercase tracking-wider mb-1" style="color:#A3ACA0">Suhu Tubuh</p><p class="text-4xl font-extrabold" style="color:#5A6C7A">${tm?.temp??'--'}<span class="text-lg" style="color:#A3ACA0">°C</span></p><p class="text-xs font-medium mt-1" style="color:#A3ACA0">Normal 36-37.5°C</p></div>`;
 }else if(D.opType==='sc'){
 stats=`<div class="glass-card p-6"><p class="text-xs font-bold uppercase tracking-wider mb-1" style="color:#728BA9">Suhu Tubuh</p><p class="text-4xl font-extrabold" style="color:#728BA9">${tm?.temp??'--'}<span class="text-lg">°C</span></p><p class="text-xs font-medium mt-1" style="color:#A3ACA0">Normal 36-37.5°C</p></div>
 <div class="glass-card p-6"><p class="text-xs font-bold uppercase tracking-wider mb-1" style="color:#A3ACA0">Volume Perdarahan</p><p class="text-2xl font-extrabold mt-2" style="color:#5A6C7A">${tm?.blood_volume||'--'}</p><p class="text-xs font-medium mt-1" style="color:#A3ACA0">Ganti pembalut 4-6 jam</p></div>
@@ -20,15 +20,72 @@ stats=`<div class="glass-card p-6"><p class="text-xs font-bold uppercase trackin
 const roleBadge=isC?`<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold uppercase border tracking-wider" style="background:#ECF2E6;color:#5A6C7A;border-color:#D1D9CA;">Caregiver</span>`:`<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold uppercase border tracking-wider" style="background:#F8FCFF;color:#728BA9;border-color:#DAE3EC;">Pasien</span>`;
 const banner=!tm?`<a href="?page=monitoring" class="flex items-center gap-4 p-5 mb-6 rounded-2xl border transition-all group" style="background:rgba(114,139,169,0.07);border-color:#DAE3EC;"><div class="w-12 h-12 rounded-full flex items-center justify-center shrink-0" style="background:#ECF2E6;"><svg class="w-6 h-6" fill="none" stroke="#728BA9" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg></div><div class="flex-1"><p class="font-extrabold" style="color:#5A6C7A;">Anda belum mengisi log pemantauan hari ini!</p><p class="text-sm font-medium mt-0.5" style="color:#7F8A83;">Data kesehatan belum tercatat.</p></div><span class="px-4 py-2 rounded-full text-white font-bold text-sm shrink-0" style="background:#728BA9;">Isi Sekarang &rarr;</span></a>`
 :`<div class="flex items-center gap-4 p-5 mb-6 rounded-2xl border" style="background:#ECF2E6;border-color:#D1D9CA;"><div class="w-12 h-12 rounded-full flex items-center justify-center shrink-0" style="background:#D1D9CA;"><svg class="w-6 h-6" fill="none" stroke="#728BA9" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg></div><div><p class="font-extrabold" style="color:#5A6C7A;">Log pemantauan hari ini sudah terisi!</p><p class="text-sm font-medium mt-0.5" style="color:#A3ACA0;">Data Anda sudah tercatat.</p></div></div>`;
-const cl=CHECKLIST[D.opType]?.[D.role]||CHECKLIST.cabg.pasien;
-const checklistHtml=cl.map(c=>`<li class="flex items-center gap-3 p-2.5 rounded-xl hover:bg-white/50 transition-all"><input type="checkbox" class="w-5 h-5 task-checkbox shrink-0"><span class="text-sm font-medium" style="color:#5A6C7A;">${esc(c)}</span></li>`).join('');
+const phases = PHASES[D.opType] || PHASES.cabg;
+let currentPhase = phases.find(p => D.dayPostOp >= p.days[0] && D.dayPostOp <= p.days[1]);
+if(!currentPhase) currentPhase = phases[phases.length - 1];
+let cl = currentPhase.activities.map(a => a[0]);
+if(isC) cl = cl.map(t => `Dampingi/pantau pasien: ${t}`);
+
+const checklistHtml=cl.map((c, i)=>{
+    const taskId = `task_${D.user.id}_${today()}_${i}`;
+    const isChecked = localStorage.getItem(taskId) === 'true' ? 'checked' : '';
+    return `<li class="flex items-center gap-3 p-2.5 rounded-xl hover:bg-white/50 transition-all"><input type="checkbox" class="w-5 h-5 task-checkbox shrink-0" data-task-id="${taskId}" ${isChecked}><span class="text-sm font-medium" style="color:#5A6C7A;">${esc(c)}</span></li>`;
+}).join('');
 const painToday=tm?.pain_level??tm?.stump_pain??null;
-const trendData=[7,5,4,painToday??3];const trendLabels=['3h lalu','2h lalu','Kemarin','Hari ini'];
-const trendBars=trendData.map((v,i)=>`<div class="flex-1 flex flex-col items-center gap-2"><span class="text-xs font-extrabold" style="color:#5A6C7A;">${v}</span><div class="w-full rounded-t-lg" style="height:${Math.max(16,(v/10)*90)}px;background:${i===3?'#728BA9':'#DAE3EC'};"></div><span class="text-[10px] font-bold text-center leading-tight" style="color:#A3ACA0;">${trendLabels[i]}</span></div>`).join('');
-let painMsg='Belum ada data hari ini';
-if(painToday!==null&&painToday<=3)painMsg='<span style="color:#728BA9;font-weight:700;">Nyeri ringan</span> — batas normal';
-else if(painToday!==null&&painToday<=6)painMsg='<span style="color:#A3ACA0;font-weight:700;">Nyeri sedang</span> — pantau lebih ketat';
-else if(painToday!==null)painMsg='<span style="color:#5A6C7A;font-weight:700;">Nyeri berat</span> — hubungi dokter';
+
+const lastMon = D.monHistory[0];
+const lastWound = D.woundHistory[0];
+
+const tips = [
+  "Fokus pada istirahat dan teknik pernapasan dalam. Gunakan bantal saat batuk atau bersin untuk mengurangi nyeri dada.",
+  "Mulai tingkatkan aktivitas berjalan perlahan di dalam rumah secara bertahap.",
+  "Anda mungkin merasa lebih emosional atau lelah, ini sangat normal paska-CABG. Jangan paksakan diri.",
+  "Ingat untuk tidak mengangkat benda lebih dari 2-4 kg selama beberapa minggu ke depan untuk melindungi sternum."
+];
+const tip = D.dayPostOp <= 3 ? tips[0] : D.dayPostOp <= 7 ? tips[1] : D.dayPostOp <= 14 ? tips[2] : tips[3];
+
+const rightCol = `
+    <div class="glass-card p-6 flex flex-col gap-4">
+        <div class="flex justify-between items-center"><h3 class="font-extrabold text-sm uppercase tracking-wider" style="color:#728BA9;">Status Vital Terakhir</h3><a href="?page=monitoring" class="text-xs font-bold text-[#728BA9] hover:underline">Lihat Tren &rarr;</a></div>
+        <div class="grid grid-cols-2 gap-3">
+            <div class="bg-[#F8FCFF] p-3 rounded-xl border border-[#DAE3EC]">
+                <p class="text-[10px] font-bold text-[#A3ACA0] uppercase">SpO2</p>
+                <p class="text-xl font-extrabold text-[#5A6C7A]">${lastMon?.spo2 ?? '--'}<span class="text-xs ml-1">%</span></p>
+            </div>
+            <div class="bg-[#F8FCFF] p-3 rounded-xl border border-[#DAE3EC]">
+                <p class="text-[10px] font-bold text-[#A3ACA0] uppercase">Detak Jantung</p>
+                <p class="text-xl font-extrabold text-[#5A6C7A]">${lastMon?.heart_rate ?? '--'} <span class="text-xs ml-1">bpm</span></p>
+            </div>
+            <div class="bg-[#F8FCFF] p-3 rounded-xl border border-[#DAE3EC]">
+                <p class="text-[10px] font-bold text-[#A3ACA0] uppercase">Suhu Tubuh</p>
+                <p class="text-xl font-extrabold text-[#5A6C7A]">${lastMon?.temp ?? '--'}<span class="text-xs ml-1">°C</span></p>
+            </div>
+            <div class="bg-[#F8FCFF] p-3 rounded-xl border border-[#DAE3EC]">
+                <p class="text-[10px] font-bold text-[#A3ACA0] uppercase">Nyeri</p>
+                <p class="text-xl font-extrabold text-[#5A6C7A]">${lastMon?.pain_level ?? lastMon?.stump_pain ?? '--'}<span class="text-xs ml-1">/10</span></p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="glass-card p-6">
+        <div class="flex justify-between items-center mb-4"><h3 class="font-extrabold text-sm uppercase tracking-wider" style="color:#728BA9;">Status Luka Terakhir</h3><a href="?page=woundlog" class="text-xs font-bold text-[#728BA9] hover:underline">Log &rarr;</a></div>
+        ${lastWound ? `
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style="background:${lastWound.icon_bg||'#ECF2E6'};">${lastWound.icon_svg||'<svg class="w-5 h-5 text-[#728BA9]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>'}</div>
+                <div>
+                    <p class="text-sm font-extrabold text-[#5A6C7A]">${lastWound.status||'Normal'}</p>
+                    <p class="text-xs font-bold text-[#A3ACA0]">${lastWound.record_date}</p>
+                </div>
+            </div>
+        ` : `<p class="text-xs font-medium text-[#A3ACA0]">Belum ada log luka yang dilaporkan.</p>`}
+    </div>
+
+    <div class="glass-card p-6" style="background:linear-gradient(135deg, #728BA9, #5A6C7A); color: white;">
+        <h3 class="font-extrabold text-sm uppercase tracking-wider mb-2 text-white/80">Tips Hari Ini</h3>
+        <p class="text-sm leading-relaxed font-medium">${tip}</p>
+    </div>
+`;
+
 return `<div class="w-full">
 <div class="mb-8"><div class="flex items-center gap-3 mb-2"><p class="text-xs font-bold uppercase tracking-widest" style="color:#A3ACA0;">${new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p>${roleBadge}</div>
 <h2 class="text-3xl font-extrabold" style="color:#728BA9;">Halo, ${esc(nm)}</h2>
@@ -36,8 +93,22 @@ return `<div class="w-full">
 ${banner}
 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">${stats}</div>
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-<div class="lg:col-span-2 glass-card p-8"><div class="flex items-center justify-between mb-4"><h3 class="font-extrabold text-lg" style="color:#5A6C7A;">${isC?'Checklist Pasien Hari Ini':'Recovery Hari Ini'}</h3><span class="text-sm font-bold task-progress-text" style="color:#728BA9;">0%</span></div><div class="w-full rounded-full h-2.5 mb-6" style="background:rgba(218,227,236,0.6);"><div class="task-progress-bar h-2.5 rounded-full transition-all duration-500" style="width:0%;background:#728BA9;"></div></div><ul class="space-y-2">${checklistHtml}</ul></div>
-<div class="glass-card p-8 flex flex-col"><h3 class="font-extrabold text-lg mb-1" style="color:#5A6C7A;">Tren Nyeri</h3><p class="text-xs font-medium mb-6" style="color:#A3ACA0;">Riwayat 3 hari terakhir</p><div class="flex-1 flex items-end gap-3">${trendBars}</div><p class="text-xs font-medium mt-4 pt-3" style="border-top:1px solid rgba(218,227,236,0.5);color:#A3ACA0;">${painMsg}</p><a href="?page=monitoring" class="mt-4 block text-center py-2.5 rounded-xl font-bold text-sm text-white transition-all hover:-translate-y-0.5" style="background:#728BA9;">+ Catat Sekarang</a></div>
+<div class="lg:col-span-2 flex flex-col gap-6">
+    <div class="glass-card p-8 flex flex-col"><div class="flex items-center justify-between mb-4"><h3 class="font-extrabold text-lg" style="color:#5A6C7A;">${isC?'Checklist Pasien Hari Ini':'Recovery Hari Ini'}</h3><span class="text-sm font-bold task-progress-text" style="color:#728BA9;">0%</span></div><div class="w-full rounded-full h-2.5 mb-6 shrink-0" style="background:rgba(218,227,236,0.6);"><div class="task-progress-bar h-2.5 rounded-full transition-all duration-500" style="width:0%;background:#728BA9;"></div></div><ul class="space-y-2 flex-1">${checklistHtml}</ul></div>
+    
+    <div class="glass-card p-8 flex flex-col">
+        <div class="flex items-center justify-between mb-6">
+            <h3 class="font-extrabold text-lg" style="color:#5A6C7A;">Pengingat Minum Obat</h3>
+            <button onclick="openMedModal()" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-extrabold bg-[#F8FCFF] text-[#728BA9] hover:bg-[#DAE3EC] transition-colors border border-[#DAE3EC]">⚙️ Atur Obat</button>
+        </div>
+        <div id="med-widget-list" class="space-y-3">
+            <p class="text-sm text-[#A3ACA0] font-medium text-center py-4">Memuat daftar obat...</p>
+        </div>
+    </div>
+</div>
+<div class="lg:col-span-1 flex flex-col gap-6">
+    ${rightCol}
+</div>
 </div></div>`;
 }
 

@@ -33,7 +33,7 @@ const rf=RED_FLAGS[D.opType]||RED_FLAGS.cabg;
 document.getElementById('rf-list').innerHTML=rf.map(f=>`<li class="flex gap-2 items-start"><svg class="w-4 h-4 text-[#728BA9] shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>${esc(f)}</li>`).join('');
 
 const pid=D.profileId||0;
-const{data:monH}=await _supabase.from('user_daily_monitoring').select('*').eq('user_id',D.user.id).eq('profile_id',pid).order('record_date',{ascending:false}).limit(30);
+const{data:monH}=await _supabase.from('user_daily_monitoring').select('*').eq('user_id',D.user.id).eq('profile_id',pid).order('created_at',{ascending:false}).limit(100);
 D.monHistory=monH||[];D.todayMon=D.monHistory.find(m=>m.record_date===today())||null;
 
 const{data:wH}=await _supabase.from('user_wound_logs').select('*').eq('user_id',D.user.id).eq('profile_id',pid).order('record_date',{ascending:false}).limit(30);

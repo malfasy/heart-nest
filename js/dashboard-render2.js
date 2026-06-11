@@ -54,11 +54,51 @@ modal.classList.remove('hidden');modal.classList.add('flex');
 };
 
 function renderMonitoring(opName){
+let histHtml = '';
+if(D.monHistory && D.monHistory.length > 0) {
+    const tableRows = D.monHistory.map(m => {
+        const d = new Date(m.created_at || m.updated_at || new Date());
+        const timeStr = d.toLocaleTimeString('id-ID', {hour: '2-digit', minute:'2-digit'});
+        return `
+        <tr class="border-b border-[#DAE3EC] text-sm text-[#5A6C7A] hover:bg-white/50 transition-colors">
+            <td class="py-3 px-4 font-bold whitespace-nowrap">${m.record_date} <span class="text-xs font-medium text-[#A3ACA0] ml-1">${timeStr}</span></td>
+            <td class="py-3 px-4">${m.spo2 ?? '-'}%</td>
+            <td class="py-3 px-4">${m.heart_rate ?? '-'} bpm</td>
+            <td class="py-3 px-4">${m.temp ?? '-'}°C</td>
+            <td class="py-3 px-4">${m.pain_level ?? m.stump_pain ?? '-'}</td>
+        </tr>
+    `}).join('');
+
+    histHtml = `
+    <div class="mt-12 w-full pt-8" style="border-top:1px solid rgba(218,227,236,0.6);">
+        <h3 class="text-2xl font-extrabold mb-6" style="color:#728BA9;">Riwayat & Tren Pemantauan</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <div class="glass-card p-5"><h4 class="font-extrabold text-xs mb-3 uppercase tracking-wider" style="color:#5A6C7A;">SpO2 (%)</h4><div class="relative w-full h-48"><canvas id="chart-spo2"></canvas></div></div>
+            <div class="glass-card p-5"><h4 class="font-extrabold text-xs mb-3 uppercase tracking-wider" style="color:#5A6C7A;">Detak Jantung (bpm)</h4><div class="relative w-full h-48"><canvas id="chart-hr"></canvas></div></div>
+            <div class="glass-card p-5"><h4 class="font-extrabold text-xs mb-3 uppercase tracking-wider" style="color:#5A6C7A;">Suhu Tubuh (°C)</h4><div class="relative w-full h-48"><canvas id="chart-temp"></canvas></div></div>
+            <div class="glass-card p-5"><h4 class="font-extrabold text-xs mb-3 uppercase tracking-wider" style="color:#5A6C7A;">Nyeri (0-10)</h4><div class="relative w-full h-48"><canvas id="chart-pain"></canvas></div></div>
+        </div>
+        <div class="glass-card overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left min-w-[600px]">
+                    <thead style="background:rgba(114,139,169,0.08); color:#728BA9;" class="text-xs uppercase font-extrabold tracking-wider">
+                        <tr>
+                            <th class="py-4 px-4 rounded-tl-xl">Tanggal & Waktu</th>
+                            <th class="py-4 px-4">SpO2</th>
+                            <th class="py-4 px-4">Detak Jantung</th>
+                            <th class="py-4 px-4">Suhu</th>
+                            <th class="py-4 px-4 rounded-tr-xl">Nyeri</th>
+                        </tr>
+                    </thead>
+                    <tbody>${tableRows}</tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    `;
+}
+
 const tm=D.todayMon;
-if(tm)return `<div class="w-full max-w-2xl"><h2 class="text-3xl font-extrabold mb-2" style="color:#728BA9;">Monitoring Harian</h2><p class="font-medium mb-6" style="color:#7F8A83;">Data hari ini sudah tercatat.</p>
-<div class="glass-card p-8 mb-6"><div class="flex items-center gap-3 mb-4"><div class="w-10 h-10 rounded-full flex items-center justify-center" style="background:#D1D9CA;"><svg class="w-5 h-5" fill="none" stroke="#728BA9" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg></div><p class="font-extrabold" style="color:#5A6C7A;">Log hari ini tercatat</p></div>
-<pre class="text-xs" style="color:#5A6C7A;white-space:pre-wrap;">${JSON.stringify(tm,null,2)}</pre></div>
-<a href="?page=home" class="inline-block px-6 py-3 rounded-2xl font-bold text-white text-sm" style="background:#728BA9;">&larr; Kembali ke Home</a></div>`;
 let fields=`
 <div class="space-y-6">
     <div class="glass-card p-6 md:p-8" style="background:rgba(255,255,255,0.85); border-radius: 1.5rem; box-shadow: 0 10px 40px rgba(114,139,169,0.05); border: 1px solid rgba(255,255,255,0.6);">
@@ -91,21 +131,69 @@ let fields=`
 </div>
 `;
 
-return `<div class="w-full max-w-2xl"><h2 class="text-3xl font-extrabold mb-2" style="color:#728BA9;">Monitoring Harian</h2><p class="font-medium mb-6" style="color:#7F8A83;">Catat kondisi kesehatan Anda hari ini.</p>
+
+
+return `<div class="w-full"><h2 class="text-3xl font-extrabold mb-2" style="color:#728BA9;">Monitoring Harian</h2><p class="font-medium mb-6" style="color:#7F8A83;">${tm ? 'Data hari ini sudah tercatat. Anda dapat menambahkan data pemantauan lagi jika diperlukan.' : 'Catat kondisi kesehatan Anda hari ini.'}</p>
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+<div class="lg:col-span-2">
 <form id="monitoring-form" class="space-y-6">${fields}
-<button type="submit" class="mt-4 w-full py-4 rounded-2xl font-extrabold text-white text-lg shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-1" style="background:#728BA9;">Simpan Monitoring</button></form></div>`;
+<button type="submit" class="mt-4 w-full py-4 rounded-2xl font-extrabold text-white text-lg shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-1" style="background:#728BA9;">Simpan Monitoring</button></form>
+</div>
+<div class="lg:col-span-1 space-y-6">
+    <div class="glass-card p-6" style="background:linear-gradient(135deg, #728BA9, #5A6C7A); color: white; border-radius: 1.5rem;">
+        <h3 class="font-extrabold text-lg mb-3">Mengapa ini penting?</h3>
+        <p class="text-sm opacity-90 mb-4 leading-relaxed">Memantau Tanda-Tanda Vital secara teratur membantu mendeteksi komplikasi pasca-CABG sejak dini, mencegah readmisi rumah sakit, dan mempercepat proses pemulihan Anda.</p>
+        <ul class="space-y-2 text-sm opacity-90">
+            <li class="flex items-start gap-2"><div class="mt-1 w-1.5 h-1.5 rounded-full bg-white shrink-0"></div><p>Pertahankan SpO2 > 95%</p></li>
+            <li class="flex items-start gap-2"><div class="mt-1 w-1.5 h-1.5 rounded-full bg-white shrink-0"></div><p>Detak jantung normal: 60-100 bpm</p></li>
+            <li class="flex items-start gap-2"><div class="mt-1 w-1.5 h-1.5 rounded-full bg-white shrink-0"></div><p>Suhu di atas 38°C bisa menandakan infeksi</p></li>
+        </ul>
+    </div>
+    <div class="glass-card p-6" style="border-radius: 1.5rem;">
+        <h3 class="font-extrabold text-[#5A6C7A] text-lg mb-2">Tips Hari Ini</h3>
+        <p class="text-sm text-[#7F8A83] leading-relaxed">Saat batuk atau bersin, selalu dekap bantal kecil ke dada Anda (Sternum Hug) untuk mengurangi nyeri dan melindungi tulang sternum yang sedang dalam masa penyembuhan.</p>
+    </div>
+</div>
+</div>
+${histHtml}
+</div>`;
 }
 
 function renderWoundLog(){
 const history=D.woundHistory.map(w=>`<div class="glass-card p-5 mb-3"><div class="flex items-center justify-between mb-2"><span class="text-sm font-bold" style="color:#728BA9;">${w.record_date}</span><span class="text-xs font-bold px-2.5 py-1 rounded-full" style="background:#ECF2E6;color:#5A6C7A;">${w.status||'Normal'}</span></div>
 ${w.image_url?`<img src="${w.image_url}" class="w-full h-40 object-cover rounded-xl mb-3" alt="wound">`:''}
 <div class="text-xs space-y-1" style="color:#5A6C7A;">${w.note?`<p>${esc(w.note)}</p>`:''}</div></div>`).join('')||'<p class="text-sm" style="color:#A3ACA0;">Belum ada data wound log.</p>';
-return `<div class="w-full max-w-2xl"><h2 class="text-3xl font-extrabold mb-2" style="color:#728BA9;">Wound Log</h2><p class="font-medium mb-6" style="color:#7F8A83;">Dokumentasi kondisi luka Anda.</p>
+return `<div class="w-full"><h2 class="text-3xl font-extrabold mb-2" style="color:#728BA9;">Wound Log</h2><p class="font-medium mb-6" style="color:#7F8A83;">Dokumentasi kondisi luka operasi dada dan kaki Anda.</p>
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+<div class="lg:col-span-2">
 <div class="glass-card p-8 mb-6"><h3 class="font-extrabold mb-4" style="color:#5A6C7A;">Upload Foto Luka</h3>
-<form id="wound-form"><div class="mb-4"><input type="file" id="wound-photo" accept="image/*" capture="environment" class="w-full text-sm file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-bold file:bg-[#ECF2E6] file:text-[#728BA9] hover:file:bg-[#DAE3EC]"></div>
-<div id="wound-preview" class="hidden mb-4"><img id="wound-img" class="w-full h-48 object-cover rounded-xl" alt="preview"></div>
-<div class="mb-4"><label class="block text-sm font-bold mb-2" style="color:#728BA9;">Catatan</label><textarea name="note" rows="2" placeholder="Catatan tentang kondisi luka..." class="w-full px-4 py-3 rounded-xl border-2 border-[#DAE3EC] focus:border-[#728BA9] focus:outline-none text-[#5A6C7A] resize-none"></textarea></div>
-<div class="mb-4"><label class="block text-sm font-bold mb-2" style="color:#728BA9;">Status</label><div class="grid grid-cols-3 gap-2 radio-card">${['Normal','Perhatian','Darurat'].map(v=>`<div><input type="radio" name="status" value="${v}" id="ws_${v}" ${v==='Normal'?'checked':''}><label for="ws_${v}">${v}</label></div>`).join('')}</div></div>
-<button type="submit" class="w-full py-3.5 rounded-2xl font-extrabold text-white text-lg" style="background:#728BA9;">Simpan Wound Log</button></form></div>
-<h3 class="font-extrabold mb-4" style="color:#5A6C7A;">Riwayat</h3>${history}</div>`;
+<form id="wound-form"><div class="mb-4"><input type="file" id="wound-photo" accept="image/*" capture="environment" class="w-full text-sm file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-bold file:bg-[#ECF2E6] file:text-[#728BA9] hover:file:bg-[#DAE3EC] transition-colors"></div>
+<div id="wound-preview" class="hidden mb-4"><img id="wound-img" class="w-full h-48 object-cover rounded-xl shadow-sm" alt="preview"></div>
+<div class="mb-4"><label class="block text-sm font-bold mb-2" style="color:#728BA9;">Catatan</label><textarea name="note" rows="2" placeholder="Tuliskan jika ada rembesan cairan, gatal, atau bengkak..." class="w-full px-5 py-3 rounded-xl border-2 border-[#DAE3EC] focus:border-[#728BA9] focus:outline-none text-[#5A6C7A] resize-none"></textarea></div>
+<div class="mb-6"><label class="block text-sm font-bold mb-2" style="color:#728BA9;">Status</label><div class="grid grid-cols-3 gap-2 radio-card">${['Normal','Perhatian','Darurat'].map(v=>`<div><input type="radio" name="status" value="${v}" id="ws_${v}" ${v==='Normal'?'checked':''}><label for="ws_${v}">${v}</label></div>`).join('')}</div></div>
+<button type="submit" class="w-full py-4 rounded-2xl font-extrabold text-white text-lg shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-1" style="background:#728BA9;">Simpan Wound Log</button></form></div>
+<h3 class="font-extrabold mb-4 text-xl" style="color:#5A6C7A;">Riwayat</h3>${history}
+</div>
+<div class="lg:col-span-1 space-y-6">
+    <div class="glass-card p-6" style="border-radius: 1.5rem; border: 2px dashed #B8C9DD; background: rgba(236, 242, 230, 0.4);">
+        <h3 class="font-extrabold text-[#728BA9] text-lg mb-3">Panduan Foto Luka</h3>
+        <ul class="space-y-3 text-sm text-[#5A6C7A] font-medium leading-relaxed">
+            <li class="flex items-start gap-2"><span class="font-bold" style="color:#728BA9;">1.</span><p>Cari tempat dengan pencahayaan terang (cahaya matahari lebih baik).</p></li>
+            <li class="flex items-start gap-2"><span class="font-bold" style="color:#728BA9;">2.</span><p>Posisikan kamera tepat di atas luka sternum atau luka kaki (donor vena).</p></li>
+            <li class="flex items-start gap-2"><span class="font-bold" style="color:#728BA9;">3.</span><p>Pastikan foto fokus dan luka terlihat keseluruhan tanpa filter.</p></li>
+        </ul>
+    </div>
+    <div class="glass-card p-6" style="border-radius: 1.5rem; background: #fff;">
+        <h3 class="font-extrabold text-[#D46A6A] text-lg mb-3">Kapan harus melapor?</h3>
+        <p class="text-sm text-[#7F8A83] mb-3 leading-relaxed">Pilih status <strong style="color:#D46A6A;">Darurat</strong> jika Anda menemukan:</p>
+        <ul class="space-y-2 text-sm text-[#5A6C7A] font-medium">
+            <li class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-[#D46A6A]"></div>Kemerahan yang menyebar luas</li>
+            <li class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-[#D46A6A]"></div>Keluar nanah atau cairan berbau</li>
+            <li class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-[#D46A6A]"></div>Bunyi 'klik' / gesekan di tulang dada</li>
+            <li class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-[#D46A6A]"></div>Demam lebih dari 38°C</li>
+        </ul>
+    </div>
+</div>
+</div>
+</div>`;
 }
