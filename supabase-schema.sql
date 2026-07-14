@@ -66,7 +66,9 @@ CREATE TABLE IF NOT EXISTS user_daily_monitoring (
     wound_odor VARCHAR(50) DEFAULT NULL,
 
     created_at TIMESTAMPTZ DEFAULT now(),
-    updated_at TIMESTAMPTZ DEFAULT now()
+    updated_at TIMESTAMPTZ DEFAULT now(),
+
+    UNIQUE (user_id, profile_id, record_date)
 );
 
 ALTER TABLE user_daily_monitoring ENABLE ROW LEVEL SECURITY;
